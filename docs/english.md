@@ -122,6 +122,15 @@ Send this to your assistant in a project conversation, or add tasks directly in 
 Use AgentGraph to map the project plan. Reuse existing task IDs. Identify work that can run in parallel and tasks that must wait. Record test evidence, blockers and next steps at each milestone.
 ```
 
+On DeepSeek Harness, the `agentgraph` tool description prompts the assistant to read progress proactively for substantial multi-step work. When the workspace has no tasks yet, it also prompts the assistant to build a concise task tree from the goal you explicitly state. That guidance is not proof that a model acted, and the plugin does not infer tasks from directory or file names.
+
+The DSH integration stays **lightweight and follows only work that is actually running**; the assistant does not have to call `agentgraph` first:
+
+- Only top-level sessions with an open turn are monitored. Historical sessions that the Host merely has loaded stay out of AgentGraph. The session title becomes the root task: an open turn is active; DSH must report a completed turn and every current plan item must be complete before the root becomes done. A completed turn with an unfinished plan is paused; errors and output ceilings are blocked, and interruption is paused. A terminal root is not refreshed again; a new turn reopens it automatically.
+- Only the **current** DSH native `todo_write` plan is kept. Each item is a child of that root: `pending → todo`, `in_progress → active`, `completed → done`. When a new plan replaces it, automatic tasks omitted from that plan are removed from the graph together with their monitor records, so old plans and cancelled clutter do not accumulate. Items edited, deleted, or referenced by another manual task are preserved instead of being removed.
+- Evidence on automatically completed items says it is DSH model-reported plan/execution status, not independent acceptance. AgentGraph acceptance still needs a separate decision. On the first live scan, untouched automatic records left by earlier broad-mirror builds are cleaned up; manually edited tasks are retained as user-owned tasks.
+- The bridge only reads committed DSH title, turn-boundary and native `todo_write` events. It does not inspect files or tool arguments to guess tasks, and never writes back to DSH. Subagent sessions are not mirrored separately. When a session leaves the live process, its root and unfinished mirrored items pause while completed history remains.
+
 ## Trace a blocked delivery
 
 In the [interactive demo](https://makery666.github.io/AgentGraph/?lang=en#demo), click **Simulate commit**. The count stays at **1/4**. Calibrate the tide stations first, then open forecast evaluation. It still needs a historical replay because two stations lack timestamps. Restore them to unlock evaluation.

@@ -16,6 +16,7 @@ import {
   recordAcceptance,
 } from "./server.mjs";
 import { call } from "./context.mjs";
+import { DshSessionSync } from "./monitor.mjs";
 
 export const inject = ["tools", "workingDirectory"];
 export const name = "agentgraph";
@@ -49,11 +50,38 @@ export function apply(ctx) {
     if (!alive) throw Error("AgentGraph 已停用");
     requireEnabled();
   }
+  // Optional: a reduced host without live sessions keeps the explicit tool
+  // and board working. In DSH Desktop this bridge mirrors native todo plans
+  // and turn boundaries from the current host's sessions into AgentGraph.
+  ctx.inject(["sessions"], (scope) => {
+    const monitor = new DshSessionSync({
+      db,
+      log: (message) => scope.logger?.warn?.(message),
+    });
+    scope.on("session/event", (session, event) => {
+      if (
+        ["todo/write", "turn/start", "turn/end", "session/title"].includes(
+          event.type,
+        )
+      )
+        monitor.schedule(session);
+    });
+    scope.on("session/created", (session) => monitor.schedule(session));
+    scope.on("session/disposed", (session) => {
+      try {
+        monitor.sessionGone(String(session.id));
+      } catch (error) {
+        scope.logger?.warn?.(String(error));
+      }
+    });
+    scope.effect(() => () => monitor.dispose());
+    void monitor.scan(scope.sessions.list());
+  });
   ctx.tools.register(
     defineTool({
       name: "agentgraph",
       description:
-        "Multi-stage work: read focus once. Batch milestone changes as a JSON string. Use id, title, optional parent, deps (IDs), state (todo, active, review, done, blocked, paused, cancelled). Each edit needs version (ids[i] → versions[i]). Use review for outstanding checks, done with evidence for verified tasks only. Address failed acceptance. Blocked needs blocker. Reuse IDs.",
+        "Use proactively for substantial multi-stage work, even if the user did not mention AgentGraph. Read focus once first; if this workspace has no tasks, initialize a concise task tree from the user's explicit goal. Batch milestone changes as a JSON string. Use id, title, optional parent, deps (IDs), state (todo, active, review, done, blocked, paused, cancelled). Each edit needs version (ids[i] → versions[i]). Use review for outstanding checks, done with evidence for verified tasks only. Address failed acceptance. Blocked needs blocker. Skip small single-step requests; never invent requirements, progress, or evidence. Reuse IDs.",
       parameters: {
         view: {
           type: "string",

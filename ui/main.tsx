@@ -420,7 +420,7 @@ function Workspace({
         <span className={"sync " + (!online ? "offline" : "")}>
           {online ? "本地已连接" : "离线重连中"}
         </span>
-        <Theme />
+        {!host && <Theme />}
         {!widget && (
           <>
             {!host && (

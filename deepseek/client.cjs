@@ -3,9 +3,42 @@ window.__ModuleLoader__.load({
   factory(require) {
     const exports = {};
     const React = require("react");
-    const { createElement: h, useState, useEffect } = React;
+    const { createElement: h, useState, useEffect, useRef } = React;
     const panel = "agentgraph";
-    exports.inject = ["slots", "layout"];
+    exports.inject = ["slots", "layout", "theme"];
+    const themeTokens = [
+      "--dsw-alias-bg-base",
+      "--dsw-alias-bg-layer-1",
+      "--dsw-alias-bg-layer-2",
+      "--dsw-alias-bg-layer-3",
+      "--dsw-alias-label-primary",
+      "--dsw-alias-label-primary-inverted",
+      "--dsw-alias-label-secondary",
+      "--dsw-alias-label-tertiary",
+      "--dsw-alias-border-l2",
+      "--dsw-alias-border-l3",
+      "--dsw-alias-interactive-bg-hover",
+      "--dsw-alias-link",
+      "--dsw-alias-state-success-primary",
+      "--dsw-alias-state-warn-primary",
+    ];
+    function syncHostTheme(frame, active) {
+      if (!frame?.contentWindow) return;
+      const style = getComputedStyle(document.body);
+      const tokens = {};
+      for (const name of themeTokens) {
+        const value = style.getPropertyValue(name).trim();
+        if (value) tokens[name] = value;
+      }
+      frame.contentWindow.postMessage(
+        {
+          type: "agentgraph:host-theme",
+          scheme: active.colorScheme,
+          tokens,
+        },
+        location.origin,
+      );
+    }
     exports.apply = function (ctx) {
       let selected = "";
       const icon = ({ size = 16 }) =>
@@ -30,14 +63,29 @@ window.__ModuleLoader__.load({
             h("circle", { key: cx + "-" + cy, cx, cy, r: 2.7 }),
           ),
         );
-      function Board() {
+      function Board({ useTheme }) {
         const [id] = useState(() => selected);
+        const frame = useRef(null);
+        const active = useTheme((snapshot) => snapshot.active);
+        const [src] = useState(
+          () =>
+            "/api/agentgraph/board?id=" +
+            encodeURIComponent(id) +
+            "&theme=" +
+            encodeURIComponent(active.colorScheme),
+        );
+        const sync = () => syncHostTheme(frame.current, active);
+        useEffect(() => {
+          sync();
+        }, [active]);
         useEffect(() => {
           selected = "";
         }, []);
         return h("iframe", {
+          ref: frame,
+          onLoad: sync,
           title: "AgentGraph 项目进度",
-          src: "/api/agentgraph/board?id=" + encodeURIComponent(id),
+          src,
           style: {
             width: "100%",
             height: "100%",
@@ -45,6 +93,8 @@ window.__ModuleLoader__.load({
             flex: 1,
             border: 0,
             display: "block",
+            background: "transparent",
+            colorScheme: "normal",
           },
         });
       }
@@ -134,7 +184,8 @@ window.__ModuleLoader__.load({
                   width: 52,
                   height: 4,
                   borderRadius: 4,
-                  background: "rgba(130,139,154,.2)",
+                  background:
+                    "var(--dsw-alias-border-l2, rgba(130,139,154,.2))",
                 },
               },
               h("span", {
@@ -143,7 +194,7 @@ window.__ModuleLoader__.load({
                   width: progress + "%",
                   borderRadius: 4,
                   height: "100%",
-                  background: "#159675",
+                  background: "var(--dsw-alias-state-success-primary, #159675)",
                 },
               }),
             ),
@@ -162,7 +213,15 @@ window.__ModuleLoader__.load({
               )
             : null,
           p?.blocked
-            ? h("span", { style: { color: "#c27629" } }, p.blocked + " 阻塞")
+            ? h(
+                "span",
+                {
+                  style: {
+                    color: "var(--dsw-alias-state-warn-primary, #c27629)",
+                  },
+                },
+                p.blocked + " 阻塞",
+              )
             : null,
         );
       }

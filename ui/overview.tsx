@@ -520,7 +520,7 @@ export function Overview() {
           AgentGraph
           <small className="host-name">{host?.platform || "Codex"}</small>
         </div>
-        <Theme />
+        {!host && <Theme />}
       </header>
       <main className="overview" aria-label="项目总览">
         <div className="overview-title">

@@ -5,11 +5,23 @@
   --edge: #e7e7e6;
   --border: #d4d4d2;
   --surface: #fff;
+  --on-ink: #fff;
   --paper: #fafafa;
   --rail: #f6f6f5;
   --tint: #e9e9e7;
   --link: #2865be;
   --dots: #e3e3e1;
+  --fallback-ink: #262626;
+  --fallback-soft: #626262;
+  --fallback-edge: #e7e7e6;
+  --fallback-border: #d4d4d2;
+  --fallback-surface: #fff;
+  --fallback-on-ink: #fff;
+  --fallback-paper: #fafafa;
+  --fallback-rail: #f6f6f5;
+  --fallback-tint: #e9e9e7;
+  --fallback-link: #2865be;
+  --fallback-dots: #e3e3e1;
   background: var(--surface);
   color: var(--ink);
   font:
@@ -138,7 +150,7 @@ header {
   width: 28px;
   height: 28px;
   border-radius: 9px;
-  color: var(--surface);
+  color: var(--on-ink);
 }
 .divider {
   height: 22px;
@@ -182,7 +194,7 @@ header {
   box-shadow: none;
 }
 .primary {
-  color: var(--surface);
+  color: var(--on-ink);
   background: var(--ink);
   padding: 0 12px;
   min-height: 32px;
@@ -192,7 +204,7 @@ header {
 }
 .primary:hover {
   background: color-mix(in srgb, var(--ink) 85%, var(--surface));
-  color: var(--surface);
+  color: var(--on-ink);
 }
 main {
   flex: 1;
@@ -381,7 +393,7 @@ h1 {
 }
 .done.status svg {
   background: var(--color);
-  color: var(--surface);
+  color: var(--on-ink);
   border-radius: 50%;
   padding: 2px;
   stroke-width: 3.2;
@@ -526,7 +538,7 @@ h1 {
 }
 .expand:hover {
   background: var(--ink);
-  color: var(--surface);
+  color: var(--on-ink);
 }
 .expand.left {
   right: auto;
@@ -880,6 +892,7 @@ footer button {
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #212121;
+  --on-ink: #212121;
   --rail: #191919;
   --paper: #1d1d1d;
   --ink: #efefee;
@@ -889,6 +902,17 @@ footer button {
   --dots: #333332;
   --tint: #353535;
   --link: #91bbff;
+  --fallback-ink: #efefee;
+  --fallback-soft: #b7b7b4;
+  --fallback-edge: #343433;
+  --fallback-border: #474746;
+  --fallback-surface: #212121;
+  --fallback-on-ink: #212121;
+  --fallback-paper: #1d1d1d;
+  --fallback-rail: #191919;
+  --fallback-tint: #353535;
+  --fallback-link: #91bbff;
+  --fallback-dots: #333332;
 }
 [data-theme="dark"] .done {
   --color: #76d9b1;
@@ -934,6 +958,71 @@ footer button {
   box-shadow:
     0 0 0 1px #ababab,
     0 0 0 4px #ffffff0f;
+}
+
+/*
+ * DSH passes its live palette through deepseek/host.js. Keep the canvas clear
+ * so the host wallpaper shows through, and use translucent host surfaces for
+ * the cards instead of an opaque standalone palette.
+ */
+:root[data-agentgraph-host="dsh"] {
+  /* A dark root color scheme gives the canvas an opaque #121212 fallback.
+     Keep the root light for iframe transparency and put the scheme used by
+     controls and light-dark() on body instead. */
+  color-scheme: light;
+  --ink: var(--dsw-alias-label-primary, var(--fallback-ink));
+  --soft: var(--dsw-alias-label-secondary, var(--fallback-soft));
+  --edge: var(--dsw-alias-border-l2, var(--fallback-edge));
+  --border: var(--dsw-alias-border-l3, var(--fallback-border));
+  --surface: color-mix(
+    in srgb,
+    var(--dsw-alias-bg-layer-1, var(--fallback-surface)) 88%,
+    transparent
+  );
+  --on-ink: var(--dsw-alias-label-primary-inverted, var(--fallback-on-ink));
+  --paper: color-mix(
+    in srgb,
+    var(--dsw-alias-bg-layer-1, var(--fallback-paper)) 24%,
+    transparent
+  );
+  --rail: color-mix(
+    in srgb,
+    var(--dsw-alias-bg-layer-2, var(--fallback-rail)) 68%,
+    transparent
+  );
+  --tint: var(--dsw-alias-interactive-bg-hover, var(--fallback-tint));
+  --link: var(--dsw-alias-link, var(--fallback-link));
+  --dots: color-mix(
+    in srgb,
+    var(--dsw-alias-label-tertiary, var(--fallback-dots)) 45%,
+    transparent
+  );
+  background: transparent;
+  color: var(--ink);
+}
+:root[data-agentgraph-host="dsh"] body {
+  background: transparent;
+  color-scheme: light;
+}
+:root[data-agentgraph-host="dsh"][data-theme="dark"] body {
+  color-scheme: dark;
+}
+:root[data-agentgraph-host="dsh"] :is(.node, .controls, dialog) {
+  background: var(--surface);
+}
+:root[data-agentgraph-host="dsh"]
+  :is(
+    .done,
+    .ready,
+    .active,
+    .blocked,
+    .review,
+    .waiting,
+    .paused,
+    .todo,
+    .cancelled
+  ) {
+  --bg: color-mix(in srgb, var(--color) 14%, transparent);
 }
 nav button:hover {
   background: var(--tint);

@@ -32,6 +32,7 @@ copy(join(root, "plugins/agentgraph"), [
   "LICENSE",
   "assets/icon.svg",
   "graph.mjs",
+  "monitor.mjs",
   "context.mjs",
   "activity.mjs",
   "server.mjs",

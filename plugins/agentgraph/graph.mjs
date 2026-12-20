@@ -493,6 +493,13 @@ export function update(db, p, changes, actor = "user", identity) {
   requireEnabled();
   return tx(db, () => applyChanges(db, p, changes, actor, identity));
 }
+// Caller owns the write transaction and can atomically maintain its own
+// bookkeeping beside this batch. Never call inside an existing transaction via
+// update(), which opens its own BEGIN IMMEDIATE.
+export function updateInTransaction(db, p, changes, actor = "user", identity) {
+  requireEnabled();
+  return applyChanges(db, p, changes, actor, identity);
+}
 function applyChanges(db, p, changes, actor, identity) {
   check(project(db, p), "项目不存在");
   check(

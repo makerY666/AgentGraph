@@ -54,8 +54,15 @@ const files = [
 ];
 // Enforce an explicit release inventory, including the files checked out by Git.
 const dir = join(root, "plugins", "agentgraph");
+// The live-session bridge is specific to the DSH Host and is packaged only by
+// deepseek/package.mjs. It is intentionally not a file in the portable Codex
+// or Antigravity release inventory.
+const dshOnly = new Set(["monitor.mjs"]);
 const tree = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(
-  (e) => !e.isDirectory() && e.name !== ".DS_Store",
+  (e) =>
+    !e.isDirectory() &&
+    e.name !== ".DS_Store" &&
+    !(e.parentPath === dir && dshOnly.has(e.name)),
 );
 for (const entry of tree) {
   const path = join(entry.parentPath, entry.name);
