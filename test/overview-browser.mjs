@@ -143,6 +143,56 @@ try {
   await page.getByText("离线重连中").waitFor();
   await page.context().setOffline(false);
   await page.getByText("本地已连接").waitFor();
+  assert.equal(await page.getByText("历史对话", { exact: true }).count(), 0);
+  const archive = init(db, join(root, "store"), "对话示例");
+  const cards = Array.from({ length: 24 }, (_, i) => {
+    const uuid = "00000000-0000-4000-8000-" + String(i).padStart(12, "0");
+    return {
+      id: "cx-" + uuid,
+      source: "import",
+      handoff: "codex://threads/" + uuid,
+      state: "paused",
+      title: "示例长标题".repeat(5) + " #" + i,
+      description: "最近更新 2026-01-01 11:" + String(i).padStart(2, "0"),
+    };
+  });
+  update(db, archive.id, cards);
+  await page.setViewportSize({ width: 318, height: 419 });
+  await page.getByText("历史对话", { exact: true }).click();
+  await page.getByText("共 24 条对话").waitFor();
+  const list = await page.locator(".ag-conversations").boundingBox();
+  assert.ok(list && list.height >= 140 && list.y + list.height <= 420);
+  assert.equal(await page.locator(".ag-entry").count(), 24);
+  assert.ok(
+    (await page.locator(".ag-entry").first().innerText()).includes("#23"),
+  );
+  await page.getByLabel("搜索全部对话").fill("#17");
+  await page.locator(".ag-entry").click();
+  const original = page.getByRole("link", { name: "打开原对话" });
+  await original.waitFor();
+  assert.equal(await original.getAttribute("href"), cards[17].handoff);
+  await page.getByRole("button", { name: "关闭详情" }).click();
+  const last = page.locator(".ag-entry").last();
+  await last.scrollIntoViewIfNeeded();
+  assert.ok(
+    await last.evaluate(
+      (el) =>
+        el.getBoundingClientRect().bottom <=
+        document.querySelector("nav").getBoundingClientRect().top + 1,
+    ),
+  );
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.body.scrollWidth <= innerWidth &&
+        document.querySelector("nav").getBoundingClientRect().bottom <=
+          innerHeight + 1,
+    ),
+  );
+  await last.click();
+  assert.equal(await original.getAttribute("href"), cards[0].handoff);
+  await page.getByRole("link", { name: "返回总览" }).click();
+  await page.getByText("共 24 条对话").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "PASS overview: fresh DB, registration, filter, correct graph, return, live progress, offline, reconnect",

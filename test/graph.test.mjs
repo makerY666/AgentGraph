@@ -350,6 +350,49 @@ test("project overview excludes planning, avoids double counts, refreshes on cha
   const after = await summary();
   assert.deepEqual([after.done, after.active, after.focus], [2, 0, "受阻"]);
 });
+test("Codex history is opt-in and exposes only the imported card fields", async (t) => {
+  const { id, put, state } = fixture(),
+    server = serve(db);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => server.close());
+  const url = "http://127.0.0.1:" + server.address().port + "/api/";
+  const summary = async () =>
+    (await (await fetch(url + "overview")).json()).find((p) => p.id === id);
+  const uuid = "00000000-0000-4000-8000-000000000001";
+  const card = {
+    id: "cx-" + uuid,
+    source: "import",
+    title: "测试对话",
+    state: "paused",
+    module: "Codex 归档",
+    notes: "private notes",
+    description: "最近更新 2026-01-15 12:34 private description",
+  };
+  put({ ...card, handoff: "codex://threads/" + uuid + "?extra=1" });
+  assert.equal((await summary()).conversationRevision, undefined);
+  put({ id: card.id, version: 1, handoff: "codex://threads/" + uuid });
+  const before = state();
+  assert.equal((await summary()).conversationRevision, before.revision);
+  const res = await fetch(url + "conversations");
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    (await res.json()).filter((x) => x.pid === id),
+    [
+      {
+        pid: id,
+        project: "试验",
+        task: {
+          id: card.id,
+          title: card.title,
+          status: "paused",
+          module: card.module,
+          timestamp: "2026-01-15 12:34",
+        },
+      },
+    ],
+  );
+  assert.deepEqual(state(), before);
+});
 test("a legacy session can change Git without advancing accepted work", async (t) => {
   const path = folder();
   const git = (...args) =>

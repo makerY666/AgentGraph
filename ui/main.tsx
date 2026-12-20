@@ -1,4 +1,5 @@
 import { AcceptanceControl } from "./acceptance";
+import { ConversationList, threadURL } from "./conversations";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -46,6 +47,7 @@ import {
   overviewEntry,
   showOverview,
 } from "./overview";
+import "./conversations.css";
 
 const views = ["进度图", "任务树", "依赖图", "未完成", "Agent", "活动记录"];
 const icons = [GitFork, ListTree, Network, ChartNoAxesGantt, Bot, History];
@@ -117,7 +119,7 @@ function List({
     if (view === 5) document.querySelector(".list")?.scrollTo(0, 0);
   }, [pages]);
   if (view === 1) {
-    bar = !matches && (
+    bar = !matches && c.data.tasks.some((t) => t.children.length) && (
       <div className="tree">
         <button onClick={() => expand(new Set(c.data.tasks.map((t) => t.id)))}>
           展开全部
@@ -269,7 +271,14 @@ function Workspace({
 }) {
   const { project, tasks } = data,
     map = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const requested = map.get(
+    new URLSearchParams(location.search).get("thread") || "",
+  );
+  const historyOnly =
+    tasks.length > 0 &&
+    tasks.every((t) => threadURL(t) && !t.parent && !t.deps.length);
   const initial =
+    requested ||
     tasks.find((t) => t.status === "active" && !t.children.length) ||
     tasks.find((t) => t.status === "ready" && t.parent) ||
     tasks[0];
@@ -277,8 +286,10 @@ function Workspace({
     [view, navigate] = useState(0),
     [q, query] = useState(""),
     [filter, setFilter] = useState(""),
-    [focus, jump] = useState<{ id: string } | null>(null),
-    [show, details] = useState(innerWidth >= 1050),
+    [focus, jump] = useState<{ id: string } | null>(() =>
+      requested ? { id: requested.id } : null,
+    ),
+    [show, details] = useState(!!requested || innerWidth >= 1050),
     [edit, setEdit] = useState<{ task?: Task; parent?: string } | null>(null);
   const selected = map.get(id) || initial;
   useEffect(() => {
@@ -454,7 +465,7 @@ function Workspace({
           openBoard={openBoard}
         />
       ) : (
-        <main>
+        <main className={historyOnly ? "ag-imported" : undefined}>
           <nav>
             {views.map((v, i) => {
               const Icon = icons[i];
@@ -470,26 +481,33 @@ function Workspace({
                   }}
                 >
                   <Icon size={21} />
-                  {v}
+                  {historyOnly && i === 0 ? "对话" : v}
                 </button>
               );
             })}
           </nav>
           <article>
             <div className="toolbar">
-              <h1>{view === 0 ? "项目进度" : views[view]}</h1>
+              <h1>
+                {view === 0
+                  ? historyOnly
+                    ? "对话 " + tasks.length
+                    : "项目进度"
+                  : views[view]}
+              </h1>
               <div className="search">
                 <Search size={16} />
                 <input
                   ref={searchRef}
                   type="search"
                   aria-keyshortcuts="Control+K Meta+K"
-                  placeholder="搜索任务或 ID"
+                  placeholder={historyOnly ? "搜索对话" : "搜索任务或 ID"}
                   aria-label="搜索任务"
                   value={q}
                   onChange={(e) => query(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && results.length) locate(results[0]);
+                    if (e.key === "Enter" && results.length)
+                      historyOnly ? pick(results[0]) : locate(results[0]);
                   }}
                 />
                 {!q && <kbd>{shortcutKey} K</kbd>}
@@ -524,7 +542,7 @@ function Workspace({
                   <span>匹配 {results.length} 项</span>
                   <button onClick={clear}>清除筛选</button>
                 </>
-              ) : view === 2 ? (
+              ) : historyOnly && view !== 2 ? null : view === 2 ? (
                 <>
                   <b>关键路径</b>
                   <div className="route">
@@ -582,7 +600,15 @@ function Workspace({
                 </>
               )}
             </div>
-            {view === 0 || view === 2 ? (
+            {historyOnly && view === 0 ? (
+              <ConversationList
+                entries={results.map((task) => ({ task }))}
+                pick={pick}
+                selected={selected?.id}
+                focus={focus}
+                search={search + ":" + filter}
+              />
+            ) : view === 0 || view === 2 ? (
               <Graph
                 key={view}
                 c={c}
@@ -645,6 +671,7 @@ function App() {
           state.project.name + (widgetEntry ? " · 进度卡" : " · 进度图");
         const url = new URL(location.href);
         if (!host && url.searchParams.get("id") !== id) {
+          url.searchParams.delete("thread");
           url.searchParams.set("id", id);
           history.replaceState(history.state, "", url);
         }

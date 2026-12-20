@@ -9,6 +9,7 @@ import {
   acceptance,
   recordAcceptance,
   home,
+  platform,
   disabled,
   requireEnabled,
   projects,
@@ -48,6 +49,45 @@ export const storeId = createHash("sha256")
 
 const html =
   '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentGraph · 项目进度</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script src="/app.js"></script></body></html>';
+// Only explicitly imported rows can link to a Codex conversation.
+function isConversation(t) {
+  return (
+    platform === "codex" &&
+    t.source === "import" &&
+    /^cx-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(t.id) &&
+    t.handoff === "codex://threads/" + t.id.slice(3)
+  );
+}
+
+// Read the local graph only. Do not scan the host's session files or send
+// full project snapshots, handoff notes or task history to the directory.
+function conversations(db) {
+  return tx(
+    db,
+    () => {
+      const entries = [];
+      for (const { id: pid, name: project } of projects(db)) {
+        const tasks = rows(db, pid, "tasks");
+        const imported = tasks.filter(isConversation);
+        if (!imported.length) continue;
+        derive(tasks);
+        for (const t of imported) {
+          const { id, title, status, module } = t;
+          const timestamp = /最近更新 (\d{4}-\d\d-\d\d \d\d:\d\d)/.exec(
+            t.description || "",
+          )?.[1];
+          entries.push({
+            pid,
+            project,
+            task: { id, title, status, module, timestamp },
+          });
+        }
+      }
+      return entries;
+    },
+    true,
+  );
+}
 // Keep the sidebar directory bounded to one small record per project.
 // Resolve progress from the same derived tree as the full graph, skipping
 // planning archives and avoiding duplicate counts from rolled-up statuses.
@@ -130,6 +170,9 @@ export function overview(db, cache = new Map()) {
         const summary = {
           id,
           name,
+          ...(tasks.some(isConversation)
+            ? { conversationRevision: revision }
+            : {}),
           acceptance: acceptance(db, id, tasks),
           done: sum("done"),
           total: sum("total"),
@@ -239,6 +282,8 @@ export function serve(db) {
         return send(update(db, data.id, data.changes, "user"));
       }
       if (req.method !== "GET") return send({}, 405);
+      if (platform === "codex" && path === "/api/conversations")
+        return send(conversations(db));
       if (path === "/") return send(html, 200, "text/html");
       if (["/app.js", "/app.css"].includes(path))
         return send(

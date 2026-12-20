@@ -21,6 +21,7 @@ import {
   verdict,
 } from "./model";
 import { Theme } from "./project";
+import { AllConversations } from "./conversations";
 import { shortcutKey } from "./graph";
 import "./overview.css";
 import { host, selectProject } from "./host";
@@ -40,6 +41,7 @@ interface Signals {
 }
 
 export interface Summary extends Signals {
+  conversationRevision?: number;
   acceptance?: Acceptance;
   id: string;
   name: string;
@@ -316,7 +318,13 @@ export function Activity({ c }: { c: Context }) {
 export function BackToOverview() {
   return (
     <a
-      href={host ? "#" : "/?overview=1"}
+      href={
+        host
+          ? "#"
+          : params.has("thread")
+            ? "/?overview=1#threads"
+            : "/?overview=1"
+      }
       onClick={
         host
           ? (e) => {
@@ -326,6 +334,8 @@ export function BackToOverview() {
           : undefined
       }
       className="back-to-overview"
+      aria-label={host?.monitor ? "收起进度图" : "返回总览"}
+      title={host?.monitor ? "收起进度图" : "返回总览"}
     >
       <ArrowLeft size={16} />
       {host?.monitor ? "收起进度图" : "返回总览"}
@@ -458,7 +468,16 @@ function ProjectLink({ project: p }: { project: Summary }) {
 }
 
 export function Overview() {
+  const [historyTab, setThreads] = useState(
+    !host && location.hash === "#threads",
+  );
   const [projects, setProjects] = useState<Summary[]>();
+  const revision = projects
+    ?.filter((p) => p.conversationRevision != null)
+    .map((p) => p.id + ":" + p.conversationRevision)
+    .sort()
+    .join(",");
+  const threads = historyTab && !!revision;
   const [online, setOnline] = useState(true);
   const [checked, check] = useState("");
   const manual = useRef(() => {});
@@ -522,7 +541,10 @@ export function Overview() {
         </div>
         <Theme />
       </header>
-      <main className="overview" aria-label="项目总览">
+      <main
+        className={"overview" + (threads ? " ag-history" : "")}
+        aria-label="项目总览"
+      >
         <div className="overview-title">
           <h1>项目进度</h1>
           <button
@@ -538,13 +560,43 @@ export function Overview() {
             {!online ? "离线重连中" : projects ? "本地已连接" : "正在连接…"}
           </span>
         </div>
+        {!host && revision && (
+          <div className="ag-tabs">
+            <button
+              aria-pressed={!threads}
+              onClick={() => {
+                setThreads(false);
+                setQuery("");
+                history.replaceState(
+                  null,
+                  "",
+                  location.pathname + location.search,
+                );
+              }}
+            >
+              项目总览
+            </button>
+            <button
+              aria-pressed={threads}
+              onClick={() => {
+                setThreads(true);
+                setQuery("");
+                history.replaceState(null, "", "#threads");
+              }}
+            >
+              历史对话
+            </button>
+          </div>
+        )}
         <div className="search">
           <Search size={16} />
           <input
             ref={input}
             type="search"
-            placeholder="搜索项目或任务"
-            aria-label="搜索项目"
+            placeholder={
+              threads ? "搜索全部对话、项目或日期" : "搜索项目或当前任务"
+            }
+            aria-label={threads ? "搜索全部对话" : "搜索项目"}
             aria-keyshortcuts="Control+K Meta+K"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -560,7 +612,9 @@ export function Overview() {
             秒自动重试。
           </p>
         )}
-        {projects && !projects.length ? (
+        {threads ? (
+          <AllConversations query={query} revision={revision!} />
+        ) : projects && !projects.length ? (
           <p>
             还没有登记项目。在项目会话中说「用 AgentGraph
             初始化当前项目」即可开始。

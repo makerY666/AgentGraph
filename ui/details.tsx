@@ -11,6 +11,7 @@ import {
   api,
 } from "./model";
 import { Status } from "./graph";
+import { ThreadActions, threadURL } from "./conversations";
 
 export function Row({ t, c }: { t: Task; c: Context }) {
   return (
@@ -57,7 +58,10 @@ export function Details({ c, hide }: { c: Context; hide: () => void }) {
     <aside className="details">
       <div className="dethead">
         <b>任务详情</b>
-        <button onClick={() => c.locate(t)} title="在进度图定位">
+        <button
+          onClick={() => c.locate(t)}
+          title={threadURL(t) ? "定位对话" : "在进度图定位"}
+        >
           <LocateFixed />
         </button>
         <button onClick={() => c.edit(t)} title="编辑任务">
@@ -77,7 +81,8 @@ export function Details({ c, hide }: { c: Context; hide: () => void }) {
           ))}
           <code>{t.id}</code>
         </div>
-        <h2>{t.title}</h2>
+        <h2>{threadURL(t) ? t.title.replace(/^\[归档\]\s*/, "") : t.title}</h2>
+        <ThreadActions key={t.id} task={t} />
         <div className="tags">
           <Status value={t.status} />
           <b className={"pill " + t.priority}>{t.priority}</b>
@@ -104,7 +109,7 @@ export function Details({ c, hide }: { c: Context; hide: () => void }) {
               <dd>{t.weight}</dd>
             </>
           )}
-          <dt>最近更新</dt>
+          <dt>{threadURL(t) && t.version === 1 ? "导入时间" : "最近更新"}</dt>
           <dd>{date(t.updated)}</dd>
         </dl>
         {section([
